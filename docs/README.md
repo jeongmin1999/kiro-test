@@ -4,6 +4,7 @@
 
 ## 문서 목록
 
+- [전체 아키텍처와 사용 흐름](./architecture-and-usage-flow.md)
 - [프로젝트 볼륨 확장안](./project-scope-expansion.md)
 - [3인 역할 분담 및 협업 방식](./team-collaboration-plan.md)
 - [주차별 실행 로드맵](./execution-roadmap.md)
@@ -20,4 +21,3 @@
 - GitHub Actions, ECR, Helm 또는 Argo CD를 통해 재현 가능한 배포 흐름 구성
 
 팀원 3명은 각각 애플리케이션/배포, 인프라/Kubernetes, 관측/실험 영역을 맡되, 주차별 통합 시점에서는 함께 결과를 검증한다.
-

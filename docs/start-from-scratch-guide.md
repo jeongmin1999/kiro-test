@@ -19,6 +19,10 @@
 - rollback 실험
 - GitHub Actions 자동 배포
 
+전체 구조를 먼저 보고 싶다면 아래 문서를 먼저 읽는 것이 좋다.
+
+- [docs/architecture-and-usage-flow.md](C:/Users/DGSO1/k8s_ToyProject/docs/architecture-and-usage-flow.md)
+
 ## 2. 최종 목표
 
 이 프로젝트의 최종 목표는 아래 한 문장으로 정리할 수 있다.
@@ -602,6 +606,7 @@ kubectl logs <pod-name> -n traffic-lab
 - [k6/rollout-and-rollback.js](C:/Users/DGSO1/k8s_ToyProject/k6/rollout-and-rollback.js)
 - [k6/sleep-latency.js](C:/Users/DGSO1/k8s_ToyProject/k6/sleep-latency.js)
 - [docs/application-implementation-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/application-implementation-guide.md)
+- [docs/architecture-and-usage-flow.md](C:/Users/DGSO1/k8s_ToyProject/docs/architecture-and-usage-flow.md)
 - [docs/helm-and-cicd-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/helm-and-cicd-guide.md)
 - [docs/k6-load-test-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/k6-load-test-guide.md)
 - [docs/grafana-dashboard-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/grafana-dashboard-guide.md)
