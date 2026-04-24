@@ -71,3 +71,15 @@ serviceMonitor:
   labels: {}
   interval: 15s
   path: /metrics
+
+configMap:
+  enabled: true
+  data: {}
+
+secretExample:
+  enabled: false
+  stringData: {}
+
+pdb:
+  enabled: true
+  minAvailable: 1

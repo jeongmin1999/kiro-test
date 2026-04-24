@@ -1,48 +1,144 @@
-# Helm Chart 및 GitHub Actions 적용 가이드
+# Helm And CI/CD Guide
 
-## 1. 추가한 내용
+## 목적
 
-이번 단계에서 아래 두 가지를 추가했다.
+이 문서는 Helm chart와 GitHub Actions가 이 프로젝트에서 각각 어떤 역할을 하고, 어떤 값을 어디에 넣어야 실제 배포가 되는지를 설명한다.
 
-- Helm chart 기반 배포 구조
-- GitHub Actions에서 Docker build, ECR push, Helm deploy까지 이어지는 CI/CD 흐름
+## 1. 왜 정적 YAML만 쓰지 않고 Helm을 쓰는가
 
-파일 위치:
+정적 파일인 [k8s/demo-app](C:/Users/DGSO1/k8s_ToyProject/k8s/demo-app) 만으로도 배포는 가능하다. 하지만 아래 값들이 자주 바뀐다.
+
+- 이미지 repository
+- 이미지 tag
+- 앱 버전
+- namespace
+- ingress 사용 여부
+- HPA 설정
+- observability 설정
+
+이 값들을 배포 시점마다 바꾸기 쉽게 하려고 Helm chart를 쓴다.
+
+중심 파일:
 
 - [helm/traffic-lab/Chart.yaml](C:/Users/DGSO1/k8s_ToyProject/helm/traffic-lab/Chart.yaml)
 - [helm/traffic-lab/values.yaml](C:/Users/DGSO1/k8s_ToyProject/helm/traffic-lab/values.yaml)
 - [helm/traffic-lab/values-dev.yaml](C:/Users/DGSO1/k8s_ToyProject/helm/traffic-lab/values-dev.yaml)
 - [helm/traffic-lab/values-eks.yaml](C:/Users/DGSO1/k8s_ToyProject/helm/traffic-lab/values-eks.yaml)
-- [helm/traffic-lab/templates/deployment.yaml](C:/Users/DGSO1/k8s_ToyProject/helm/traffic-lab/templates/deployment.yaml)
-- [.github/workflows/build-and-deploy.yml](C:/Users/DGSO1/k8s_ToyProject/.github/workflows/build-and-deploy.yml)
 
-## 2. 왜 Helm chart로 바꿨는가
+## 2. values 파일 역할 분리
 
-기존 `k8s/demo-app/*.yaml`은 구조 이해용 예제로는 충분하지만, 환경이 늘어나면 관리가 금방 번거로워진다. 이 프로젝트는 최소한 아래 두 환경을 다루게 된다.
+### `values.yaml`
 
-- VM 기반 dev 또는 staging
-- EKS 기반 운영 또는 시연 환경
+기본값 파일이다. 모든 환경의 공통 기준이다.
 
-그래서 공통 리소스는 chart로 묶고, 환경 차이는 values 파일로 분리하는 편이 맞다.
+주요 항목:
 
-## 3. 환경별 values 사용 방식
+- `image.*`
+- `service.*`
+- `app.*`
+- `resources.*`
+- `deployment.*`
+- `hpa.*`
+- `serviceMonitor.*`
+- `configMap.*`
+- `secretExample.*`
+- `pdb.*`
 
-### dev 또는 VM 환경
+### `values-dev.yaml`
 
-```powershell
-helm upgrade --install traffic-lab helm/traffic-lab `
-  --namespace traffic-lab-dev `
-  --create-namespace `
-  -f helm/traffic-lab/values-dev.yaml
+로컬 VM이나 간단한 개발 환경용 오버라이드다.
+
+이 파일을 쓰는 이유:
+
+- ingress 없이도 실험 가능
+- 더 가벼운 설정으로 빠르게 반복 가능
+
+### `values-eks.yaml`
+
+실제 EKS용 오버라이드다.
+
+이 파일을 쓰는 이유:
+
+- ALB ingress 사용
+- HPA 활성화
+- ServiceMonitor 활성화
+- 실제 ECR repository 연결
+
+## 3. 어떤 값을 어디에 넣는가
+
+### A. ECR 주소
+
+넣는 위치:
+
+- [helm/traffic-lab/values-eks.yaml](C:/Users/DGSO1/k8s_ToyProject/helm/traffic-lab/values-eks.yaml)
+- 또는 Helm 명령의 `--set image.repository=...`
+
+예시:
+
+```yaml
+image:
+  repository: 123456789012.dkr.ecr.ap-northeast-2.amazonaws.com/traffic-lab-api
 ```
 
-특징:
+왜 필요한가:
 
-- ingress 비활성화
-- HPA 범위를 작게 유지
-- startup/shutdown 값을 가볍게 둠
+- Pod가 어떤 registry에서 이미지를 pull할지 알아야 한다.
 
-### EKS 환경
+### B. 이미지 태그
+
+넣는 위치:
+
+- `values-eks.yaml` 의 `image.tag`
+- 또는 Helm 명령의 `--set image.tag=v1`
+- 또는 GitHub Actions가 자동으로 `GITHUB_SHA` 기반 tag 주입
+
+왜 필요한가:
+
+- `v1`, `v2`, `v3-broken` 처럼 배포 대상을 구분한다.
+- rolling update와 rollback 실험의 기준점이 된다.
+
+### C. 앱 버전 문자열
+
+넣는 위치:
+
+- `values-eks.yaml` 의 `app.version`
+- 또는 Helm 명령의 `--set app.version=v2`
+
+왜 필요한가:
+
+- 실제 앱 응답과 헤더에서 버전 변화를 사람이 확인하기 위함이다.
+- 이미지 tag와 동일하게 맞춰두면 추적이 쉽다.
+
+### D. EKS 클러스터 이름
+
+넣는 위치:
+
+- [.github/workflows/build-and-deploy.yml](C:/Users/DGSO1/k8s_ToyProject/.github/workflows/build-and-deploy.yml) 의 `EKS_CLUSTER_NAME`
+
+예시:
+
+```yaml
+env:
+  EKS_CLUSTER_NAME: my-traffic-lab-eks
+```
+
+왜 필요한가:
+
+- GitHub Actions가 `aws eks update-kubeconfig` 를 실행할 때 대상 클러스터를 알아야 한다.
+
+### E. AWS 인증값
+
+넣는 위치:
+
+- GitHub repository secret `AWS_ROLE_TO_ASSUME`
+
+왜 필요한가:
+
+- GitHub Actions가 ECR push와 EKS deploy 권한을 얻기 위해 필요하다.
+
+## 4. 수동 Helm 배포가 실제로 하는 일
+
+명령:
 
 ```powershell
 helm upgrade --install traffic-lab helm/traffic-lab `
@@ -54,103 +150,144 @@ helm upgrade --install traffic-lab helm/traffic-lab `
   --set app.version=v1
 ```
 
-특징:
+이 명령이 하는 일:
 
-- ALB ingress 활성화
-- HPA 2~6
-- Prometheus ServiceMonitor 활성화
+1. `traffic-lab` release가 없으면 설치
+2. 있으면 업그레이드
+3. namespace 생성
+4. `values-eks.yaml` 기본값 로드
+5. `image.repository`, `image.tag`, `app.version` 은 배포 시점 값으로 덮어씀
 
-## 4. GitHub Actions 배포 흐름
+즉, 수동 배포는 “기본 설정 파일 + 현재 버전 값 주입” 구조다.
 
-추가한 워크플로우는 아래 순서로 동작한다.
+## 5. GitHub Actions CD가 실제로 하는 일
 
-1. `main` 브랜치에 push
-2. Docker 이미지 빌드
-3. Amazon ECR push
-4. `aws eks update-kubeconfig`
-5. Helm upgrade --install
-6. rollout status 확인
+파일: [.github/workflows/build-and-deploy.yml](C:/Users/DGSO1/k8s_ToyProject/.github/workflows/build-and-deploy.yml)
 
-즉, 코드가 바뀌면 새 이미지를 만들고, 그 이미지 태그를 Helm에 주입해서 EKS에 배포하는 구조다.
+동작 순서:
 
-## 5. GitHub Secrets와 변수
+1. `main` 브랜치 push 또는 `workflow_dispatch`
+2. AWS role assume
+3. Amazon ECR login
+4. `GITHUB_SHA` 앞 7자리로 image tag 생성
+5. Docker image build
+6. ECR push
+7. `aws eks update-kubeconfig`
+8. Helm deploy
+9. rollout status 확인
+10. 실패 시 진단 정보 수집
 
-이 워크플로우를 실제로 쓰려면 최소 아래 값이 필요하다.
+핵심 부분:
 
-### GitHub Secret
+```yaml
+--set image.repository="$ECR_REGISTRY/$ECR_REPOSITORY" \
+--set image.tag="$IMAGE_TAG" \
+--set app.version="$IMAGE_TAG" \
+```
 
-- `AWS_ROLE_TO_ASSUME`
+왜 이렇게 쓰는가:
 
-GitHub OIDC로 AWS에 접근하는 방식을 전제로 했다. 장기 Access Key를 넣는 방식보다 이 쪽이 낫다.
+- workflow가 매 배포마다 새 tag를 만든다.
+- Helm chart는 그 값을 그대로 받아 Deployment를 갱신한다.
+- Deployment spec이 바뀌므로 rolling update가 시작된다.
 
-### 워크플로우 env에서 바꿔야 할 값
+## 6. CI와 CD 차이
 
-- `AWS_REGION`
-- `ECR_REPOSITORY`
+### CI
+
+파일: [.github/workflows/ci.yml](C:/Users/DGSO1/k8s_ToyProject/.github/workflows/ci.yml)
+
+역할:
+
+- 앱 테스트
+- Python 소스 기본 검증
+- Helm chart lint/render
+
+즉, “배포 전에 깨진 변경을 먼저 잡는 단계”다.
+
+### CD
+
+파일: [.github/workflows/build-and-deploy.yml](C:/Users/DGSO1/k8s_ToyProject/.github/workflows/build-and-deploy.yml)
+
+역할:
+
+- 이미지 생성
+- registry 업로드
+- EKS 배포
+
+즉, “검증을 통과한 변경을 실제 환경에 반영하는 단계”다.
+
+## 7. rolling update와 HPA가 어떻게 연결되는가
+
+### rolling update
+
+배포 설정은 [helm/traffic-lab/templates/deployment.yaml](C:/Users/DGSO1/k8s_ToyProject/helm/traffic-lab/templates/deployment.yaml) 에 있다.
+
+핵심 요소:
+
+- `strategy.type: RollingUpdate`
+- `maxUnavailable`
+- `maxSurge`
+- `readinessProbe`
+- `preStop`
+- `terminationGracePeriodSeconds`
+
+왜 필요한가:
+
+- 새 Pod가 준비되기 전 기존 Pod를 너무 빨리 내리지 않기 위해
+
+### HPA
+
+설정은 [helm/traffic-lab/templates/hpa.yaml](C:/Users/DGSO1/k8s_ToyProject/helm/traffic-lab/templates/hpa.yaml) 에 있다.
+
+핵심 값:
+
+- `minReplicas`
+- `maxReplicas`
+- `targetCPUUtilizationPercentage`
+
+왜 필요한가:
+
+- CPU 부하 실험에서 replica 변화가 보여야 하기 때문
+
+## 8. 가장 많이 바꾸는 값 정리
+
+### 매번 거의 바꾸는 값
+
+- `image.tag`
+- `app.version`
+
+### 환경마다 바꾸는 값
+
+- `image.repository`
 - `EKS_CLUSTER_NAME`
-- `HELM_RELEASE_NAME`
-- `HELM_VALUES_FILE`
+- `AWS_REGION`
 - `K8S_NAMESPACE`
 
-특히 [helm/traffic-lab/values-eks.yaml](C:/Users/DGSO1/k8s_ToyProject/helm/traffic-lab/values-eks.yaml)의 ECR 주소는 실제 계정 값으로 바꿔야 한다.
+### 한 번 세팅하면 자주 안 바꾸는 값
 
-## 6. 이 구조를 프로젝트에서 어떻게 활용하는가
+- `HELM_RELEASE_NAME`
+- `HELM_CHART_PATH`
+- `serviceMonitor.labels.release`
+- ingress annotation
 
-### 앱 개발
+## 9. 추천 방식
 
-- `app/main.py`를 수정
-- 새 기능 또는 새 버전 추가
+추천은 아래 순서다.
 
-### 이미지 생성
+1. 처음에는 수동 Helm 배포
+2. HPA와 rolling update를 직접 확인
+3. 그 다음 GitHub Actions 자동 배포 연결
 
-- GitHub Actions가 `Dockerfile` 기준으로 이미지 빌드
-- `GITHUB_SHA` 앞 7자리를 태그로 사용
+이유:
 
-### 레지스트리 업로드
+- 값이 잘못 들어간 위치를 사람 손으로 먼저 이해할 수 있다.
+- AWS 권한 문제와 앱 배포 문제를 분리할 수 있다.
 
-- 빌드한 이미지를 ECR로 push
+## 10. 바로 확인할 체크포인트
 
-### EKS 배포
-
-- Helm chart가 새 이미지 태그로 Deployment를 갱신
-- readinessProbe와 rollingUpdate 전략으로 무중단 배포 검증
-
-### 관측
-
-- ServiceMonitor로 `/metrics` 수집
-- Prometheus/Grafana에서 latency, replica, error rate 추적
-
-## 7. 실험 버전 운영 예시
-
-### v1
-
-- 기본 정상 버전
-- `app.version=v1`
-
-### v2
-
-- startup delay를 조금 더 준 버전
-- rolling update 실험용
-
-### v3-broken
-
-- readiness 실패 또는 오류 빈도 증가 버전
-- rollback 실험용
-
-GitHub Actions를 쓰면 이런 버전들을 `태그`와 `app.version`으로 구분해서 실험할 수 있다.
-
-## 8. 추천 운영 방식
-
-### 로컬 또는 VM 환경
-
-- 수동으로 Helm 배포
-- values-dev 사용
-- 설정 검증과 장애 재현용
-
-### EKS 환경
-
-- GitHub Actions 자동 배포
-- values-eks 사용
-- 최종 시연과 지표 수집용
-
-이 구성이 가장 현실적이다. 로컬과 VM에서는 빠르게 반복하고, EKS에서는 자동화된 운영 흐름을 보여줄 수 있다.
+- `values-eks.yaml` 의 `image.repository` 가 실제 ECR 주소인지
+- `build-and-deploy.yml` 의 `EKS_CLUSTER_NAME` 가 placeholder가 아닌지
+- GitHub secret `AWS_ROLE_TO_ASSUME` 가 있는지
+- `image.tag` 와 `app.version` 을 같은 버전 의미로 운영하는지
+- ALB, metrics-server, Prometheus 관련 사전 설치가 되어 있는지

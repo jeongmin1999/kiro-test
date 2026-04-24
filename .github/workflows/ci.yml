@@ -1,0 +1,49 @@
+name: ci-traffic-lab
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+    paths:
+      - "app/**"
+      - "tests/**"
+      - "helm/traffic-lab/**"
+      - ".github/workflows/ci.yml"
+
+jobs:
+  app-and-chart-validation:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install app and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r app/requirements.txt pytest httpx
+
+      - name: Run unit tests
+        run: pytest -q
+
+      - name: Compile Python sources
+        run: python -m compileall app tests
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.16.1
+
+      - name: Lint Helm chart
+        run: helm lint helm/traffic-lab
+
+      - name: Render Helm templates
+        run: helm template traffic-lab helm/traffic-lab --namespace traffic-lab > rendered-chart.yaml

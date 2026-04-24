@@ -1,31 +1,33 @@
-# 산출물 및 완료 기준 체크리스트
+# Deliverables Checklist
+
+저장소 기준으로 확인 가능한 항목은 체크했고, 실제 AWS/EKS 환경에서만 검증 가능한 항목은 남겨둔다.
 
 ## 1. 코드 산출물
 
-- [ ] API 서버 코드
-- [ ] `/healthz` endpoint
-- [ ] `/ready` endpoint
-- [ ] `/metrics` endpoint
-- [ ] `/api/hello` endpoint
-- [ ] `/api/cpu-heavy` endpoint
-- [ ] `/api/sleep` endpoint
-- [ ] 장애 유도 endpoint 또는 장애 버전
-- [ ] graceful shutdown 처리
-- [ ] Dockerfile
-- [ ] k6 script
+- [x] API 서버 코드
+- [x] `/healthz` endpoint
+- [x] `/ready` endpoint
+- [x] `/metrics` endpoint
+- [x] `/api/hello` endpoint
+- [x] `/api/cpu-heavy` endpoint
+- [x] `/api/sleep` endpoint
+- [x] 오류 유도 endpoint 또는 오류 버전 실험 흐름
+- [x] graceful shutdown 처리
+- [x] Dockerfile
+- [x] k6 script
 
 ## 2. Kubernetes 산출물
 
-- [ ] namespace manifest
-- [ ] deployment manifest 또는 Helm template
-- [ ] service manifest
-- [ ] ingress manifest
-- [ ] hpa manifest
-- [ ] configmap manifest
-- [ ] secret manifest 예시
-- [ ] PodDisruptionBudget 선택 적용
-- [ ] Helm values dev/staging 분리
-- [ ] rollback 명령 문서
+- [x] namespace manifest
+- [x] deployment manifest 또는 Helm template
+- [x] service manifest
+- [x] ingress manifest
+- [x] hpa manifest
+- [x] configmap manifest
+- [x] secret manifest 예시
+- [x] PodDisruptionBudget 적용
+- [x] Helm values dev/staging 분리
+- [x] rollback 명령 문서
 
 ## 3. AWS/EKS 산출물
 
@@ -33,29 +35,30 @@
 - [ ] Managed Node Group 구성 기록
 - [ ] AWS Load Balancer Controller 설치 기록
 - [ ] ALB DNS 접근 확인
-- [ ] ECR repository
+- [ ] ECR repository 실환경 확인
 - [ ] IAM role 또는 service account 설정 기록
 
 ## 4. CI/CD 산출물
 
-- [ ] GitHub Actions build workflow
-- [ ] Docker image build
-- [ ] ECR push
-- [ ] commit SHA image tag
-- [ ] EKS deploy workflow
-- [ ] rollout status 확인
-- [ ] 실패 시 pipeline 실패 처리
+- [x] GitHub Actions build workflow
+- [x] Docker image build
+- [x] ECR push
+- [x] commit SHA image tag
+- [x] EKS deploy workflow
+- [x] rollout status 확인
+- [x] 실패 시 pipeline 진단 처리
+- [x] PR/Push용 CI 검증 workflow
 
 ## 5. 관측성 산출물
 
-- [ ] Metrics Server
-- [ ] kube-prometheus-stack
+- [ ] Metrics Server 실환경 확인
+- [ ] kube-prometheus-stack 실환경 확인
 - [ ] Prometheus target 확인
-- [ ] Grafana service overview dashboard
-- [ ] Kubernetes workload dashboard
-- [ ] HPA dashboard
-- [ ] deployment/rollback dashboard
-- [ ] CloudWatch 로그 또는 Container Insights 선택 적용
+- [x] Grafana service overview dashboard
+- [x] Kubernetes workload dashboard
+- [x] HPA dashboard
+- [x] deployment/rollback dashboard
+- [ ] CloudWatch 로그 또는 Container Insights 적용
 
 ## 6. 실험 산출물
 
@@ -66,33 +69,30 @@
 - [ ] HPA scale-in 시간
 - [ ] rolling update 중 5xx 비율
 - [ ] rolling update 중 p95/p99 latency
-- [ ] 장애 버전 배포 결과
+- [ ] 오류 버전 배포 결과
 - [ ] rollback 소요 시간
 - [ ] 실험별 Grafana 스크린샷
 
 ## 7. 최종 문서 산출물
 
-- [ ] README
-- [ ] architecture 문서
-- [ ] setup guide
-- [ ] deployment guide
-- [ ] experiment report
-- [ ] results summary
-- [ ] troubleshooting 문서
-- [ ] 비용 관리 문서
-- [ ] 회고 및 개선안
+- [x] README
+- [x] architecture 문서
+- [x] setup guide
+- [x] deployment guide
+- [x] experiment report 템플릿
+- [x] results summary 템플릿
+- [x] troubleshooting 문서
+- [x] 비용 관리 문서
+- [x] 회고 및 개선 방향 문서
 
-## 8. 최종 완료 기준
+## 8. 완료 기준
 
-프로젝트는 아래 조건을 만족하면 완료로 본다.
+아래 항목은 저장소만으로 체크할 수 없고, 실제 EKS 실험에서 확인해야 한다.
 
-- EKS 환경에서 애플리케이션이 ALB를 통해 접근 가능하다.
-- k6 부하 증가 시 HPA replica가 증가한다.
-- scale-out 전후 latency와 error rate를 비교할 수 있다.
-- rolling update 중 요청 실패율을 측정할 수 있다.
-- readinessProbe가 배포 안정성에 기여하는 것을 설명할 수 있다.
-- 장애 버전 배포 후 rollback으로 정상 복구할 수 있다.
-- Grafana dashboard와 실험 리포트가 같은 결론을 말한다.
-- GitHub Actions 또는 문서화된 명령으로 배포를 재현할 수 있다.
-- 팀원별 기여 영역이 명확히 드러난다.
-
+- EKS 환경에서 ALB를 통해 서비스 접근 가능
+- k6 부하 증가에 따라 HPA replica 증가 확인
+- scale-out 전후 latency 및 error rate 비교 가능
+- rolling update 중 요청 실패율 측정 가능
+- readinessProbe가 배포 안정성에 기여함을 설명 가능
+- 오류 버전 배포 후 rollback으로 정상 복구 확인
+- Grafana 대시보드와 실험 결과를 함께 제시 가능
