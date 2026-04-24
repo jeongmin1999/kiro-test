@@ -317,7 +317,38 @@ curl http://<alb-dns>/ready
 curl http://<alb-dns>/api/hello
 ```
 
-## 15. HPA 실험
+## 15. k6 설치 및 준비
+
+설치 예시:
+
+```powershell
+winget install k6.k6
+```
+
+설치 확인:
+
+```powershell
+k6 version
+```
+
+결과 저장 폴더 생성:
+
+```powershell
+New-Item -ItemType Directory -Force results
+```
+
+추천 k6 스크립트:
+
+- `k6/baseline-hello.js`
+- `k6/sleep-latency.js`
+- `k6/hpa-cpu-heavy.js`
+- `k6/rollout-and-rollback.js`
+
+자세한 가이드:
+
+- [docs/k6-load-test-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/k6-load-test-guide.md)
+
+## 16. HPA 실험
 
 부하를 주기 전에 HPA 상태 확인:
 
@@ -325,18 +356,12 @@ curl http://<alb-dns>/api/hello
 kubectl get hpa -n traffic-lab -w
 ```
 
-부하 도구가 로컬에 있다면 k6 설치 후 예시 실행:
+`hpa-cpu-heavy.js` 실행:
 
 ```powershell
-k6 run .\k6\cpu-heavy.js
-```
-
-k6 스크립트가 아직 없다면 간단히 반복 요청으로도 확인 가능하다.
-
-예시:
-
-```powershell
-for ($i = 0; $i -lt 100; $i++) { curl "http://<alb-dns>/api/cpu-heavy?seconds=0.5" }
+$env:BASE_URL="http://<alb-dns>"
+$env:CPU_SECONDS="0.5"
+k6 run --summary-export .\results\hpa-summary.json .\k6\hpa-cpu-heavy.js
 ```
 
 확인 항목:
@@ -346,7 +371,7 @@ for ($i = 0; $i -lt 100; $i++) { curl "http://<alb-dns>/api/cpu-heavy?seconds=0.
 - 응답 지연 변화
 - error rate
 
-## 16. 무중단 배포 실험
+## 17. 무중단 배포 실험
 
 새 이미지 태그를 준비한다.
 
@@ -372,6 +397,8 @@ helm upgrade --install traffic-lab helm/traffic-lab `
 지속 부하를 유지한 상태에서 아래 확인:
 
 ```powershell
+$env:BASE_URL="http://<alb-dns>"
+k6 run --summary-export .\results\rollout-summary.json .\k6\rollout-and-rollback.js
 kubectl rollout status deployment/traffic-lab-traffic-lab -n traffic-lab
 kubectl get pods -n traffic-lab -w
 ```
@@ -382,7 +409,7 @@ kubectl get pods -n traffic-lab -w
 - 배포 중 5xx 최소화 여부
 - 응답 헤더 `X-App-Version`이 `v1`에서 `v2`로 전환되는지
 
-## 17. 롤백 실험
+## 18. 롤백 실험
 
 문제가 있는 버전 `v3-broken`을 올린다.
 
@@ -419,7 +446,14 @@ kubectl rollout status deployment/traffic-lab-traffic-lab -n traffic-lab
 curl http://<alb-dns>/ready
 ```
 
-## 18. GitHub Actions 자동 배포 설정
+부하를 유지하면서 rollback을 보고 싶다면 아래를 먼저 실행한다.
+
+```powershell
+$env:BASE_URL="http://<alb-dns>"
+k6 run --summary-export .\results\rollback-summary.json .\k6\rollout-and-rollback.js
+```
+
+## 19. GitHub Actions 자동 배포 설정
 
 현재 워크플로우 파일:
 
@@ -443,7 +477,7 @@ GitHub Secret 추가:
 arn:aws:iam::<aws_account_id>:role/github-actions-ecr-eks-role
 ```
 
-## 19. GitHub Actions 배포 흐름
+## 20. GitHub Actions 배포 흐름
 
 코드를 수정한 뒤 아래 순서로 반영한다.
 
@@ -479,7 +513,7 @@ git push origin main
 4. Helm deploy
 5. rollout status 확인
 
-## 20. 로컬에서 VM 환경에 배포하는 방법
+## 21. 로컬에서 VM 환경에 배포하는 방법
 
 VM이나 온프레미스 Kubernetes에서는 `values-dev.yaml`을 사용한다.
 
@@ -497,7 +531,7 @@ kubectl get all -n traffic-lab-dev
 kubectl get hpa -n traffic-lab-dev
 ```
 
-## 21. 실험 결과로 반드시 남길 것
+## 22. 실험 결과로 반드시 남길 것
 
 - HPA scale-out 시작 시점
 - HPA scale-out 완료 시점
@@ -509,7 +543,7 @@ kubectl get hpa -n traffic-lab-dev
 - readiness 통과 시간
 - rollback 소요 시간
 
-## 22. 트러블슈팅 체크리스트
+## 23. 트러블슈팅 체크리스트
 
 ### HPA가 안 늘어날 때
 
@@ -540,7 +574,7 @@ kubectl describe pod <pod-name> -n traffic-lab
 kubectl logs <pod-name> -n traffic-lab
 ```
 
-## 23. 가장 추천하는 실제 진행 순서
+## 24. 가장 추천하는 실제 진행 순서
 
 1. 저장소 clone
 2. 로컬 Python 실행
@@ -550,16 +584,23 @@ kubectl logs <pod-name> -n traffic-lab
 6. Helm 배포
 7. HPA 검증
 8. Prometheus/Grafana 연결
-9. rolling update 검증
-10. rollback 검증
-11. GitHub Actions 자동화
-12. 최종 결과 정리
+9. k6 baseline 측정
+10. HPA 검증
+11. rolling update 검증
+12. rollback 검증
+13. GitHub Actions 자동화
+14. 최종 결과 정리
 
-## 24. 관련 파일
+## 25. 관련 파일
 
 - [app/main.py](C:/Users/DGSO1/k8s_ToyProject/app/main.py)
 - [Dockerfile](C:/Users/DGSO1/k8s_ToyProject/Dockerfile)
 - [helm/traffic-lab/values-eks.yaml](C:/Users/DGSO1/k8s_ToyProject/helm/traffic-lab/values-eks.yaml)
 - [helm/traffic-lab/values-dev.yaml](C:/Users/DGSO1/k8s_ToyProject/helm/traffic-lab/values-dev.yaml)
+- [k6/baseline-hello.js](C:/Users/DGSO1/k8s_ToyProject/k6/baseline-hello.js)
+- [k6/hpa-cpu-heavy.js](C:/Users/DGSO1/k8s_ToyProject/k6/hpa-cpu-heavy.js)
+- [k6/rollout-and-rollback.js](C:/Users/DGSO1/k8s_ToyProject/k6/rollout-and-rollback.js)
+- [k6/sleep-latency.js](C:/Users/DGSO1/k8s_ToyProject/k6/sleep-latency.js)
 - [docs/application-implementation-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/application-implementation-guide.md)
 - [docs/helm-and-cicd-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/helm-and-cicd-guide.md)
+- [docs/k6-load-test-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/k6-load-test-guide.md)
