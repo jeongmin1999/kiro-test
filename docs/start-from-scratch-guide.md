@@ -605,4 +605,5 @@ kubectl logs <pod-name> -n traffic-lab
 - [docs/helm-and-cicd-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/helm-and-cicd-guide.md)
 - [docs/k6-load-test-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/k6-load-test-guide.md)
 - [docs/grafana-dashboard-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/grafana-dashboard-guide.md)
+- [docs/grafana-dashboard-import-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/grafana-dashboard-import-guide.md)
 - [results/experiment-report-template.md](C:/Users/DGSO1/k8s_ToyProject/results/experiment-report-template.md)

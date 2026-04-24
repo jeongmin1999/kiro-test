@@ -286,6 +286,10 @@ readiness timeline과 available replicas를 같이 봐야 원인을 설명할 �
 - [docs/k6-load-test-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/k6-load-test-guide.md)
 - [docs/helm-and-k8s-file-explanation.md](C:/Users/DGSO1/k8s_ToyProject/docs/helm-and-k8s-file-explanation.md)
 - [docs/start-from-scratch-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/start-from-scratch-guide.md)
+- [docs/grafana-dashboard-import-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/grafana-dashboard-import-guide.md)
+- [grafana/dashboards/service-overview.json](C:/Users/DGSO1/k8s_ToyProject/grafana/dashboards/service-overview.json)
+- [grafana/dashboards/hpa-scaling.json](C:/Users/DGSO1/k8s_ToyProject/grafana/dashboards/hpa-scaling.json)
+- [grafana/dashboards/deployment-and-rollback.json](C:/Users/DGSO1/k8s_ToyProject/grafana/dashboards/deployment-and-rollback.json)
 
 ## 15. 한 줄 요약
 
