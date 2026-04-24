@@ -1,0 +1,8 @@
+{{- if .Values.namespace.create }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ include "traffic-lab.namespace" . }}
+  labels:
+    {{- include "traffic-lab.labels" . | nindent 4 }}
+{{- end }}
