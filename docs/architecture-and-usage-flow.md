@@ -68,12 +68,14 @@
 - [k6/baseline-hello.js](C:/Users/DGSO1/k8s_ToyProject/k6/baseline-hello.js)
 - [k6/sleep-latency.js](C:/Users/DGSO1/k8s_ToyProject/k6/sleep-latency.js)
 - [k6/hpa-cpu-heavy.js](C:/Users/DGSO1/k8s_ToyProject/k6/hpa-cpu-heavy.js)
+- [k6/hpa-spike-cpu-heavy.js](C:/Users/DGSO1/k8s_ToyProject/k6/hpa-spike-cpu-heavy.js)
 - [k6/rollout-and-rollback.js](C:/Users/DGSO1/k8s_ToyProject/k6/rollout-and-rollback.js)
 
 역할:
 
 - baseline 측정
 - HPA 유도
+- sustained load와 spike load 비교
 - rolling update 검증
 - rollback 검증
 
@@ -533,6 +535,12 @@ GitHub Actions가 하는 일:
 - HPA target 70%
 
 이 세 가지가 연결되어야 HPA 실험이 성립한다.
+
+### HPA 한계와 보완 연결
+
+- sustained load에서는 HPA가 scale-out으로 따라붙는다.
+- sudden spike에서는 metrics 수집, HPA 판단, pod readiness 때문에 반응이 늦을 수 있다.
+- spike 대응은 HPA만이 아니라 `minReplicas`, `targetCPUUtilizationPercentage`, `APP_STARTUP_DELAY_SECONDS`, readiness probe를 같이 조정해야 한다.
 
 ### 메트릭과 실험 연결
 

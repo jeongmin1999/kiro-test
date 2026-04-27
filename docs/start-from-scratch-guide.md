@@ -346,6 +346,7 @@ New-Item -ItemType Directory -Force results
 - `k6/baseline-hello.js`
 - `k6/sleep-latency.js`
 - `k6/hpa-cpu-heavy.js`
+- `k6/hpa-spike-cpu-heavy.js`
 - `k6/rollout-and-rollback.js`
 
 자세한 가이드:
@@ -374,6 +375,57 @@ k6 run --summary-export .\results\hpa-summary.json .\k6\hpa-cpu-heavy.js
 - CPU 사용률
 - 응답 지연 변화
 - error rate
+
+## 16-1. spike 취약점과 보완 실험
+
+HPA를 더 설득력 있게 보여주려면 sustained load만 보지 말고 순간 spike와 mitigation을 같이 비교한다.
+
+baseline profile 배포:
+
+```powershell
+helm upgrade --install traffic-lab helm/traffic-lab `
+  --namespace traffic-lab `
+  -f helm/traffic-lab/values-eks.yaml `
+  -f helm/traffic-lab/values-spike-baseline.yaml `
+  --set image.repository=<aws_account_id>.dkr.ecr.ap-northeast-2.amazonaws.com/traffic-lab-api `
+  --set image.tag=v1 `
+  --set app.version=v1
+```
+
+spike 시나리오 실행:
+
+```powershell
+$env:BASE_URL="http://<alb-dns>"
+$env:CPU_SECONDS="0.5"
+k6 run --summary-export .\results\hpa-spike-baseline-summary.json .\k6\hpa-spike-cpu-heavy.js
+```
+
+mitigation profile 배포:
+
+```powershell
+helm upgrade --install traffic-lab helm/traffic-lab `
+  --namespace traffic-lab `
+  -f helm/traffic-lab/values-eks.yaml `
+  -f helm/traffic-lab/values-spike-mitigated.yaml `
+  --set image.repository=<aws_account_id>.dkr.ecr.ap-northeast-2.amazonaws.com/traffic-lab-api `
+  --set image.tag=v1 `
+  --set app.version=v1
+```
+
+같은 spike 시나리오 재실행:
+
+```powershell
+$env:BASE_URL="http://<alb-dns>"
+$env:CPU_SECONDS="0.5"
+k6 run --summary-export .\results\hpa-spike-mitigated-summary.json .\k6\hpa-spike-cpu-heavy.js
+```
+
+비교 포인트:
+
+- spike 시작 후 30초간 `p95`, `p99`
+- `http_req_failed`
+- desired replicas 증가 시점
+- Ready pod 증가 완료 시점
 
 ## 17. 무중단 배포 실험
 

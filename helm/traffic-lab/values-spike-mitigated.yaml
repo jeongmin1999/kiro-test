@@ -1,0 +1,16 @@
+app:
+  startupDelaySeconds: 3
+  defaultCpuSeconds: 0.5
+
+deployment:
+  readinessProbe:
+    initialDelaySeconds: 2
+    periodSeconds: 3
+    timeoutSeconds: 2
+    failureThreshold: 2
+
+hpa:
+  enabled: true
+  minReplicas: 4
+  maxReplicas: 8
+  targetCPUUtilizationPercentage: 55

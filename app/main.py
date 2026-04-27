@@ -63,7 +63,7 @@ def update_readiness_metric() -> None:
     READINESS.set(1 if state.ready and not state.shutdown_started else 0)
 
 
-def cpu_burn(seconds: float) -> dict[str, float]:
+def cpu_burn(seconds: float) -> dict[str, float | int]:
     started = time.perf_counter()
     iterations = 0
     value = 0.0001
@@ -172,7 +172,7 @@ async def hello(request: Request) -> dict[str, str]:
 
 
 @app.get("/api/sleep")
-async def sleep_endpoint(ms: int = Query(DEFAULT_SLEEP_MS, ge=0, le=30000)) -> dict[str, float]:
+async def sleep_endpoint(ms: int = Query(DEFAULT_SLEEP_MS, ge=0, le=30000)) -> dict[str, float | int | str]:
     started = time.perf_counter()
     await asyncio.sleep(ms / 1000)
     return {
@@ -183,7 +183,7 @@ async def sleep_endpoint(ms: int = Query(DEFAULT_SLEEP_MS, ge=0, le=30000)) -> d
 
 
 @app.get("/api/cpu-heavy")
-async def cpu_heavy(seconds: float = Query(DEFAULT_CPU_SECONDS, ge=0.05, le=10.0)) -> dict[str, float]:
+async def cpu_heavy(seconds: float = Query(DEFAULT_CPU_SECONDS, ge=0.05, le=10.0)) -> dict[str, float | int | str]:
     result = await asyncio.to_thread(cpu_burn, seconds)
     result["version"] = APP_VERSION
     return result

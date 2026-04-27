@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traffic-lab-api
+  namespace: traffic-lab
+  labels:
+    app: traffic-lab-api
+spec:
+  replicas: 4
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: traffic-lab-api
+  template:
+    metadata:
+      labels:
+        app: traffic-lab-api
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: traffic-lab-api
+          image: REPLACE_WITH_IMAGE
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: APP_NAME
+              value: traffic-lab-api
+            - name: APP_VERSION
+              value: v1
+            - name: APP_STARTUP_DELAY_SECONDS
+              value: "3"
+            - name: APP_SHUTDOWN_DRAIN_SECONDS
+              value: "12"
+            - name: APP_DEFAULT_CPU_SECONDS
+              value: "0.5"
+            - name: APP_DEFAULT_SLEEP_MS
+              value: "250"
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 3
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command:
+                  - /bin/sh
+                  - -c
+                  - sleep 10

@@ -16,6 +16,7 @@
 
 - [k6/baseline-hello.js](C:/Users/DGSO1/k8s_ToyProject/k6/baseline-hello.js)
 - [k6/hpa-cpu-heavy.js](C:/Users/DGSO1/k8s_ToyProject/k6/hpa-cpu-heavy.js)
+- [k6/hpa-spike-cpu-heavy.js](C:/Users/DGSO1/k8s_ToyProject/k6/hpa-spike-cpu-heavy.js)
 - [k6/rollout-and-rollback.js](C:/Users/DGSO1/k8s_ToyProject/k6/rollout-and-rollback.js)
 - [k6/sleep-latency.js](C:/Users/DGSO1/k8s_ToyProject/k6/sleep-latency.js)
 
