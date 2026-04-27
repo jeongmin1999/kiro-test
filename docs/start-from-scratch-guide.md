@@ -19,6 +19,11 @@
 - rollback 실험
 - GitHub Actions 자동 배포
 
+이 문서는 전체 순서를 설명하는 메인 가이드다. 실제 진행할 때는 아래 보조 문서를 같이 보는 편이 맞다.
+
+- VM에서 kubeadm 클러스터를 처음 올릴 때: [docs/vm-k8s-bootstrap-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/vm-k8s-bootstrap-guide.md)
+- AWS/EKS 사전 준비를 할 때: [docs/eks-bootstrap-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/eks-bootstrap-guide.md)
+
 전체 구조를 먼저 보고 싶다면 아래 문서를 먼저 읽는 것이 좋다.
 
 - [docs/architecture-and-usage-flow.md](C:/Users/DGSO1/k8s_ToyProject/docs/architecture-and-usage-flow.md)
@@ -30,6 +35,12 @@
 > 직접 만든 `traffic-lab-api` 이미지를 ECR에 올리고, Helm을 통해 EKS에 배포한 뒤, HPA와 무중단 배포와 rollback을 정량적으로 검증한다.
 
 ## 3. 사전 준비
+
+주의:
+
+- 이 문서의 명령 예시는 기본적으로 PowerShell 기준이다.
+- Ubuntu VM이나 일반 Linux 셸에서는 줄바꿈 문자를 `` ` `` 대신 `\` 로 바꿔야 한다.
+- VM에서 시작해 EKS까지 가는 경우 보통 `앱 단독 확인 -> VM Kubernetes 검증 -> ECR/EKS 배포` 순서로 진행한다.
 
 아래 도구가 로컬 PC에 설치되어 있어야 한다.
 
@@ -52,6 +63,15 @@ helm version
 ```
 
 ## 4. 저장소 clone
+
+Linux/bash 예시:
+
+```bash
+cd ~
+git clone https://github.com/0206pdh/k8s-toyproject.git
+cd ~/k8s-toyproject
+ls
+```
 
 원하는 작업 폴더로 이동:
 
@@ -115,6 +135,17 @@ curl http://localhost:8080/metrics
 ```
 
 ## 6. Docker 이미지 빌드와 실행
+
+Linux/bash 예시:
+
+```bash
+docker build -t traffic-lab-api:v1 .
+docker run --rm -p 8080:8080 \
+  -e APP_VERSION=v1 \
+  -e APP_STARTUP_DELAY_SECONDS=5 \
+  -e APP_SHUTDOWN_DRAIN_SECONDS=10 \
+  traffic-lab-api:v1
+```
 
 이미지 빌드:
 
@@ -200,6 +231,8 @@ aws ecr list-images --repository-name traffic-lab-api --region ap-northeast-2
 ## 9. EKS 클러스터 준비
 
 여기서는 이미 EKS 클러스터가 있다고 가정한다. 없다면 `eksctl` 또는 Terraform으로 먼저 생성해야 한다.
+
+직접 만드는 절차는 [docs/eks-bootstrap-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/eks-bootstrap-guide.md)를 본다.
 
 클러스터 연결:
 
@@ -570,6 +603,8 @@ git push origin main
 5. rollout status 확인
 
 ## 21. 로컬에서 VM 환경에 배포하는 방법
+
+VM에 Kubernetes가 아직 없다면 먼저 [docs/vm-k8s-bootstrap-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/vm-k8s-bootstrap-guide.md)를 따라 kubeadm, ingress-nginx, metrics-server를 준비해야 한다.
 
 VM이나 온프레미스 Kubernetes에서는 `values-dev.yaml`을 사용한다.
 

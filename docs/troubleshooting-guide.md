@@ -38,3 +38,19 @@
 - workflow의 `EKS_CLUSTER_NAME` placeholder 교체 여부 확인
 - ECR 권한과 EKS 접근 권한이 같은 role에 포함됐는지 확인
 - 실패 시 워크플로의 rollout/diagnostics 로그를 먼저 확인
+
+## Linux/bash에서 문서 명령이 그대로 안 될 때
+
+- PowerShell 예시의 줄연결 문자 `` ` `` 는 bash에서 동작하지 않는다.
+- bash에서는 줄바꿈에 `\` 를 사용하거나 한 줄로 실행한다.
+- VM에서 Kubernetes가 아직 없으면 Helm 배포 전에 [vm-k8s-bootstrap-guide.md](C:/Users/DGSO1/k8s_ToyProject/docs/vm-k8s-bootstrap-guide.md)를 먼저 따라야 한다.
+
+예시:
+
+```bash
+docker run --rm -p 8080:8080 \
+  -e APP_VERSION=v1 \
+  -e APP_STARTUP_DELAY_SECONDS=5 \
+  -e APP_SHUTDOWN_DRAIN_SECONDS=10 \
+  traffic-lab-api:v1
+```
