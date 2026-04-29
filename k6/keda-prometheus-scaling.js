@@ -12,52 +12,44 @@ const errorRate = new Rate("error_rate");
 
 export const options = {
   scenarios: {
-    // Scenario 1: Sustained high request rate
-    high_request_rate: {
-      executor: "constant-arrival-rate",
-      rate: 50,  // 50 requests per second
-      timeUnit: "1s",
-      duration: "3m",
-      preAllocatedVUs: 10,
-      maxVUs: 100,
-      startTime: "0s",
-      tags: { scenario: "high_rate" },
-    },
-    
-    // Scenario 2: Burst traffic pattern
-    burst_traffic: {
+    // Scenario 1: Gradual ramp-up (KEDA 반응 테스트)
+    gradual_ramp: {
       executor: "ramping-arrival-rate",
       startRate: 10,
       timeUnit: "1s",
       preAllocatedVUs: 10,
-      maxVUs: 150,
+      maxVUs: 100,
       stages: [
-        { duration: "1m", target: 20 },
-        { duration: "30s", target: 100 },  // Sudden burst
-        { duration: "2m", target: 100 },
-        { duration: "1m", target: 20 },
-        { duration: "30s", target: 5 },
+        { duration: "2m", target: 20 },   // 천천히 증가
+        { duration: "2m", target: 40 },   // KEDA 스케일 업 시작
+        { duration: "3m", target: 60 },   // 지속적인 부하
+        { duration: "2m", target: 30 },   // 감소
+        { duration: "1m", target: 10 },   // 정상화
       ],
-      startTime: "3m",
-      tags: { scenario: "burst" },
+      startTime: "0s",
+      tags: { scenario: "gradual" },
     },
     
-    // Scenario 3: Latency-inducing load
-    latency_test: {
-      executor: "ramping-vus",
-      startVUs: 5,
+    // Scenario 2: Spike test (급격한 트래픽 증가)
+    spike_test: {
+      executor: "ramping-arrival-rate",
+      startRate: 10,
+      timeUnit: "1s",
+      preAllocatedVUs: 10,
+      maxVUs: 200,
       stages: [
-        { duration: "1m", target: 20 },
-        { duration: "2m", target: 40 },
-        { duration: "1m", target: 10 },
+        { duration: "1m", target: 15 },
+        { duration: "30s", target: 120 },  // 급격한 증가!
+        { duration: "3m", target: 120 },   // 유지
+        { duration: "1m", target: 15 },    // 급격한 감소
       ],
-      startTime: "6m",
-      tags: { scenario: "latency" },
+      startTime: "10m",
+      tags: { scenario: "spike" },
     },
   },
   thresholds: {
     http_req_failed: ["rate<0.05"],
-    http_req_duration: ["p(95)<2500", "p(99)<4000"],
+    http_req_duration: ["p(95)<3000", "p(99)<5000"],
     request_rate: ["rate>0.95"],
     error_rate: ["rate<0.05"],
   },

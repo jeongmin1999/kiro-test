@@ -474,7 +474,7 @@ watch -n 1 'kubectl get hpa,pods -n traffic-lab'
 
 ---
 
-### 🟢 Step 4: KEDA 설치 및 테스트
+### 🟢 Step 4: KEDA 설치 및 Prometheus 기반 스케일링
 
 > **💡 중요:** HPA 테스트 후 기존 리소스를 삭제할 필요 없습니다!  
 > Helm이 자동으로 HPA를 비활성화하고 KEDA ScaledObject를 생성합니다.
@@ -504,26 +504,32 @@ keda-operator-xxx                         1/1     Running   0          30s
 keda-operator-metrics-apiserver-xxx       1/1     Running   0          30s
 ```
 
-#### 4-2. KEDA CPU 모드로 전환
+#### 4-2. KEDA Prometheus 모드로 전환
+
+**HPA vs KEDA 핵심 차이:**
+- **HPA**: CPU/메모리 사용률 기반 (70% 넘으면 스케일 업)
+- **KEDA**: 요청률(RPS) 기반 (Pod당 15 RPS 넘으면 스케일 업)
 
 **전환 과정 설명:**
 1. Helm이 기존 HPA를 자동으로 삭제
-2. KEDA ScaledObject를 생성
-3. KEDA가 내부적으로 새로운 HPA를 생성 (KEDA가 관리)
+2. KEDA ScaledObject를 생성 (Prometheus 트리거 사용)
+3. KEDA가 Prometheus에서 메트릭을 가져와 스케일링 결정
 4. Deployment와 Pod는 그대로 유지 (다운타임 없음)
 
 ```bash
-# HPA → KEDA 전환 (한 줄 명령어로 완료!)
+# HPA → KEDA Prometheus 전환 (한 줄 명령어로 완료!)
 helm upgrade --install traffic-lab ./helm/traffic-lab \
-  -f helm/traffic-lab/values-keda-cpu.yaml \
-  --namespace traffic-lab
+  -f helm/traffic-lab/values-keda-prometheus.yaml \
+  --namespace traffic-lab \
+  --set serviceMonitor.enabled=true \
+  --set serviceMonitor.labels.release=prometheus
 
 # 전환 확인
 echo "=== KEDA ScaledObject 확인 ==="
 kubectl get scaledobject -n traffic-lab
 
-echo "=== HPA 확인 (KEDA가 관리하는 HPA) ==="
-kubectl get hpa -n traffic-lab
+echo "=== ScaledObject 상세 정보 (Prometheus 트리거 확인) ==="
+kubectl describe scaledobject traffic-lab-api -n traffic-lab | grep -A 15 "Triggers"
 
 echo "=== Pod 상태 확인 (기존 Pod 유지) ==="
 kubectl get pods -n traffic-lab
@@ -531,42 +537,32 @@ kubectl get pods -n traffic-lab
 
 **예상 출력:**
 ```
-NAME              SCALETARGETKIND      SCALETARGETNAME   MIN   MAX   TRIGGERS   READY
-traffic-lab-api   apps/v1.Deployment   traffic-lab-api   2     10    cpu        True
+NAME              SCALETARGETKIND      SCALETARGETNAME   MIN   MAX   TRIGGERS     READY
+traffic-lab-api   apps/v1.Deployment   traffic-lab-api   2     10    prometheus   True
 ```
 
-#### 4-3. KEDA 부하 테스트 실행
+#### 4-3. Prometheus 쿼리 확인 (선택사항)
 
 ```bash
-# 서비스 URL 확인 (이미 설정되어 있으면 생략)
-export SERVICE_URL=$(kubectl get svc traffic-lab-api -n traffic-lab -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
-
-# K6 부하 테스트 실행
-k6 run k6/keda-cpu-comparison.js \
-  --env BASE_URL=http://${SERVICE_URL} \
-  --env CPU_SECONDS=0.5 \
-  --env TEST_NAME=keda-cpu
+# Prometheus UI 접속
+kubectl port-forward -n monitoring svc/prometheus-kube-prometheus-prometheus 9090:9090 --address 0.0.0.0
 ```
 
-**다른 터미널에서 모니터링:**
-```bash
-watch -n 1 'kubectl get scaledobject,hpa,pods -n traffic-lab'
+**브라우저에서 http://localhost:9090 접속 후 쿼리 테스트:**
+
+```promql
+# KEDA가 사용하는 쿼리 (Pod당 RPS)
+sum(rate(traffic_lab_http_requests_total{namespace="traffic-lab",path=~"/api/.*"}[1m])) / 
+count(kube_pod_info{namespace="traffic-lab",pod=~"traffic-lab-api.*"})
+
+# 전체 요청률
+sum(rate(traffic_lab_http_requests_total{namespace="traffic-lab"}[1m]))
+
+# Pod 수
+count(kube_pod_info{namespace="traffic-lab",pod=~"traffic-lab-api.*"})
 ```
 
-**관찰 포인트:**
-1. **처음:** Pod 2개로 시작
-2. **1분 후:** CPU 사용률 증가 → KEDA가 빠르게 감지
-3. **1-2분 후:** Pod 4-5개로 빠르게 증가 (HPA보다 빠름!)
-4. **부하 최고점:** Pod 8-10개까지 증가 (HPA보다 많음)
-5. **부하 종료 후 2-3분:** 다시 2개로 감소 (HPA보다 빠름!)
-
----
-
-### 🎯 Step 5: KEDA Prometheus 모드 (고급)
-
-> **💡 팁:** KEDA CPU → KEDA Prometheus 전환도 리소스 삭제 없이 가능합니다!
-
-#### 5-1. KEDA Prometheus 모드로 전환
+#### 4-4. KEDA Prometheus 부하 테스트 실행
 
 ```bash
 # KEDA CPU → KEDA Prometheus 전환 (한 줄 명령어)
@@ -609,16 +605,31 @@ count(kube_pod_info{namespace="traffic-lab",pod=~"traffic-lab-api.*"})
 # 서비스 URL 확인
 export SERVICE_URL=$(kubectl get svc traffic-lab-api -n traffic-lab -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
 
-# 요청률 기반 부하 테스트
+# KEDA Prometheus 부하 테스트 실행
 k6 run k6/keda-prometheus-scaling.js \
   --env BASE_URL=http://${SERVICE_URL} \
   --env TEST_NAME=keda-prometheus
 ```
 
-**관찰 포인트:**
-- CPU 사용률과 무관하게 **요청 수**로 스케일링
-- Pod당 10 RPS 초과 시 자동으로 Pod 추가
-- 더 정확하고 예측 가능한 스케일링
+**다른 터미널에서 실시간 모니터링:**
+```bash
+watch -n 1 'kubectl get scaledobject,hpa,pods -n traffic-lab'
+```
+
+**관찰 포인트 (HPA와 비교):**
+
+| 시간 | HPA 동작 | KEDA 동작 | 차이점 |
+|------|----------|-----------|--------|
+| **0-2분** | CPU 70% 도달 대기 | RPS 15 도달 즉시 반응 | ⚡ KEDA가 더 빠름 |
+| **2-5분** | 천천히 스케일 업 | 요청률에 비례해 스케일 업 | 🎯 KEDA가 더 정확 |
+| **5-10분** | 최대 6개 Pod | 최대 10개 Pod | 📈 KEDA가 더 공격적 |
+| **부하 종료** | 5-7분 후 스케일 다운 | 2-3분 후 스케일 다운 | ⚡ KEDA가 더 빠름 |
+
+**KEDA의 장점:**
+- ✅ **요청률 기반**: CPU가 낮아도 요청이 많으면 스케일 업
+- ✅ **빠른 반응**: Prometheus 메트릭을 15초마다 체크
+- ✅ **정확한 스케일링**: Pod당 15 RPS 기준으로 정확히 계산
+- ✅ **빠른 스케일 다운**: 부하 감소 시 2-3분 내 정리
 
 ---
 
@@ -674,20 +685,7 @@ kubectl port-forward -n monitoring svc/prometheus-grafana 3000:80 --address 0.0.
 [ ] 평균 응답 시간: _____ms
 [ ] P95 응답 시간: _____ms
 [ ] 에러율: _____%
-```
-
-#### KEDA CPU 테스트 결과
-
-```
-[ ] 시작 Pod 수: _____개
-[ ] 최대 Pod 수: _____개
-[ ] 스케일 업 시작 시간: _____분 후
-[ ] 최대 Pod 도달 시간: _____분 후
-[ ] 스케일 다운 시작 시간: _____분 후
-[ ] 최종 Pod 수로 복귀: _____분 후
-[ ] 평균 응답 시간: _____ms
-[ ] P95 응답 시간: _____ms
-[ ] 에러율: _____%
+[ ] 스케일링 기준: CPU 사용률 70%
 ```
 
 #### KEDA Prometheus 테스트 결과
@@ -702,6 +700,7 @@ kubectl port-forward -n monitoring svc/prometheus-grafana 3000:80 --address 0.0.
 [ ] 평균 응답 시간: _____ms
 [ ] P95 응답 시간: _____ms
 [ ] 에러율: _____%
+[ ] 스케일링 기준: Pod당 15 RPS
 ```
 
 ---
@@ -710,14 +709,15 @@ kubectl port-forward -n monitoring svc/prometheus-grafana 3000:80 --address 0.0.
 
 **예상 결과:**
 
-| 항목 | HPA | KEDA CPU | KEDA Prometheus |
-|------|-----|----------|-----------------|
-| **스케일 업 속도** | 🐢 느림 (2-3분) | 🐇 빠름 (1-2분) | 🚀 매우 빠름 (1분) |
-| **최대 Pod 수** | 6개 | 10개 | 12개 |
-| **스케일 다운 속도** | 🐢 느림 (5-7분) | 🐇 빠름 (2-3분) | 🐇 빠름 (2-3분) |
-| **응답 시간 (p95)** | 2500ms | 1800ms | 1500ms |
-| **정확도** | ⭐⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ |
-| **설정 난이도** | ⭐ 쉬움 | ⭐⭐⭐ 보통 | ⭐⭐⭐⭐⭐ 어려움 |
+| 항목 | HPA | KEDA Prometheus |
+|------|-----|-----------------|
+| **스케일 업 속도** | 🐢 느림 (2-3분) | 🚀 빠름 (1분) |
+| **최대 Pod 수** | 6개 | 10개 |
+| **스케일 다운 속도** | 🐢 느림 (5-7분) | 🐇 빠름 (2-3분) |
+| **응답 시간 (p95)** | 2500ms | 1500ms |
+| **정확도** | ⭐⭐⭐ | ⭐⭐⭐⭐⭐ |
+| **설정 난이도** | ⭐ 쉬움 | ⭐⭐⭐⭐ 어려움 |
+| **메트릭 기준** | CPU/메모리 | 요청률(RPS) |
 
 ---
 
@@ -884,16 +884,15 @@ aws ecr describe-repositories --region ap-northeast-2
 
 ### 4단계: KEDA 테스트 (2시간)
 - [ ] KEDA 설치
-- [ ] KEDA CPU 모드 테스트
 - [ ] KEDA Prometheus 모드 테스트
-- [ ] 결과 비교
+- [ ] 결과 비교 (HPA vs KEDA)
 
 ### 5단계: 분석 및 발표 준비 (2시간)
 - [ ] 결과 정리
 - [ ] 장단점 분석
 - [ ] 발표 자료 작성
 
-**총 소요 시간: 약 9-12시간 (EKS 클러스터 생성 시간 포함)**
+**총 소요 시간: 약 8-10시간 (EKS 클러스터 생성 시간 포함)**
 
 **⚠️ AWS 비용 주의:**
 - EKS 클러스터: 시간당 약 $0.10 (약 130원)
@@ -932,15 +931,13 @@ cat >> ~/.bashrc << 'EOF'
 
 # Traffic Lab 빠른 전환 명령어
 alias use-hpa='helm upgrade --install traffic-lab ./helm/traffic-lab -f helm/traffic-lab/values.yaml -n traffic-lab'
-alias use-keda-cpu='helm upgrade --install traffic-lab ./helm/traffic-lab -f helm/traffic-lab/values-keda-cpu.yaml -n traffic-lab'
-alias use-keda-prom='helm upgrade --install traffic-lab ./helm/traffic-lab -f helm/traffic-lab/values-keda-prometheus.yaml -n traffic-lab'
+alias use-keda='helm upgrade --install traffic-lab ./helm/traffic-lab -f helm/traffic-lab/values-keda-prometheus.yaml -n traffic-lab --set serviceMonitor.enabled=true --set serviceMonitor.labels.release=prometheus'
 
 # 서비스 URL 빠른 확인
 alias get-service-url='kubectl get svc traffic-lab-api -n traffic-lab -o jsonpath="{.status.loadBalancer.ingress[0].hostname}"'
 
 # 모니터링 빠른 확인
 alias watch-pods='watch -n 1 "kubectl get hpa,scaledobject,pods -n traffic-lab"'
-alias watch-keda='watch -n 1 "kubectl get scaledobject,hpa,pods -n traffic-lab"'
 
 EOF
 
@@ -948,11 +945,10 @@ EOF
 source ~/.bashrc
 
 # 사용법
-use-hpa
-use-keda-cpu
-use-keda-prom
-get-service-url
-watch-pods
+use-hpa           # HPA로 전환
+use-keda          # KEDA Prometheus로 전환
+get-service-url   # 서비스 URL 확인
+watch-pods        # 실시간 모니터링
 ```
 
 ### 3. 모니터링 대시보드 접속 (EKS 환경)
@@ -1233,16 +1229,7 @@ switch-to-hpa() {
   kubectl get hpa,scaledobject,pods -n traffic-lab
 }
 
-switch-to-keda-cpu() {
-  echo "🟢 KEDA CPU로 전환 중..."
-  helm upgrade --install traffic-lab ./helm/traffic-lab \
-    -f helm/traffic-lab/values-keda-cpu.yaml \
-    -n traffic-lab
-  echo "✅ KEDA CPU 전환 완료!"
-  kubectl get hpa,scaledobject,pods -n traffic-lab
-}
-
-switch-to-keda-prom() {
+switch-to-keda() {
   echo "🟢 KEDA Prometheus로 전환 중..."
   helm upgrade --install traffic-lab ./helm/traffic-lab \
     -f helm/traffic-lab/values-keda-prometheus.yaml \
@@ -1258,9 +1245,8 @@ EOF
 source ~/.bashrc
 
 # 사용법
-switch-to-hpa          # HPA로 전환
-switch-to-keda-cpu     # KEDA CPU로 전환
-switch-to-keda-prom    # KEDA Prometheus로 전환
+switch-to-hpa     # HPA로 전환
+switch-to-keda    # KEDA Prometheus로 전환
 ```
 
 ### 더 자세한 내용

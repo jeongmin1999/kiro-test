@@ -109,7 +109,7 @@ keda:
       serverAddress: http://prometheus-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
       metricName: http_request_latency_p95
       # Scale when p95 latency exceeds threshold
-      query: |
+      query: >-
         histogram_quantile(0.95, 
           sum(rate(traffic_lab_http_request_duration_seconds_bucket{namespace="traffic-lab",path=~"/api/.*"}[2m])) by (le)
         )

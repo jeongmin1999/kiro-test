@@ -60,7 +60,8 @@ spec:
     metadata:
       serverAddress: {{ .Values.keda.triggers.prometheus.serverAddress }}
       metricName: {{ .Values.keda.triggers.prometheus.metricName }}
-      query: {{ .Values.keda.triggers.prometheus.query }}
+      query: |
+        {{- .Values.keda.triggers.prometheus.query | nindent 8 }}
       threshold: "{{ .Values.keda.triggers.prometheus.threshold }}"
       {{- if .Values.keda.triggers.prometheus.namespace }}
       namespace: {{ .Values.keda.triggers.prometheus.namespace }}
