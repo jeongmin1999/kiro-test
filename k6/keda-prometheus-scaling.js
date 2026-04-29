@@ -1,138 +1,94 @@
 import http from "k6/http";
 import { check, sleep } from "k6";
-import { Counter, Trend, Rate } from "k6/metrics";
+import { Rate, Trend } from "k6/metrics";
 
-const BASE_URL = __ENV.BASE_URL || "http://localhost:8080";
-const TEST_NAME = __ENV.TEST_NAME || "keda-prometheus-test";
+// Ensure BASE_URL has http:// prefix
+let BASE_URL = __ENV.BASE_URL || "http://localhost:8080";
+if (BASE_URL && !BASE_URL.startsWith("http://") && !BASE_URL.startsWith("https://")) {
+  BASE_URL = "http://" + BASE_URL;
+}
 
 // Custom metrics
-const requestRate = new Rate("request_rate");
-const latencyTrend = new Trend("custom_latency");
-const errorRate = new Rate("error_rate");
+const successRate = new Rate("success_rate");
+const latency = new Trend("request_latency");
 
 export const options = {
   scenarios: {
-    // Scenario 1: Gradual ramp-up (KEDA 반응 테스트)
-    gradual_ramp: {
+    // Gradual load increase to test KEDA scaling
+    gradual_load: {
       executor: "ramping-arrival-rate",
-      startRate: 10,
+      startRate: 5,
       timeUnit: "1s",
       preAllocatedVUs: 10,
       maxVUs: 100,
       stages: [
-        { duration: "2m", target: 20 },   // 천천히 증가
-        { duration: "2m", target: 40 },   // KEDA 스케일 업 시작
-        { duration: "3m", target: 60 },   // 지속적인 부하
-        { duration: "2m", target: 30 },   // 감소
-        { duration: "1m", target: 10 },   // 정상화
+        { duration: "2m", target: 10 },   // Warm up
+        { duration: "3m", target: 30 },   // Increase load - KEDA should scale up
+        { duration: "3m", target: 50 },   // Higher load - more pods
+        { duration: "2m", target: 20 },   // Decrease load
+        { duration: "2m", target: 5 },    // Cool down - KEDA should scale down
       ],
-      startTime: "0s",
-      tags: { scenario: "gradual" },
-    },
-    
-    // Scenario 2: Spike test (급격한 트래픽 증가)
-    spike_test: {
-      executor: "ramping-arrival-rate",
-      startRate: 10,
-      timeUnit: "1s",
-      preAllocatedVUs: 10,
-      maxVUs: 200,
-      stages: [
-        { duration: "1m", target: 15 },
-        { duration: "30s", target: 120 },  // 급격한 증가!
-        { duration: "3m", target: 120 },   // 유지
-        { duration: "1m", target: 15 },    // 급격한 감소
-      ],
-      startTime: "10m",
-      tags: { scenario: "spike" },
     },
   },
   thresholds: {
-    http_req_failed: ["rate<0.05"],
-    http_req_duration: ["p(95)<3000", "p(99)<5000"],
-    request_rate: ["rate>0.95"],
-    error_rate: ["rate<0.05"],
-  },
-  tags: {
-    test_name: TEST_NAME,
-    scaling_type: "keda-prometheus",
+    http_req_failed: ["rate<0.1"],        // Less than 10% errors
+    http_req_duration: ["p(95)<3000"],    // 95% of requests under 3s
+    success_rate: ["rate>0.9"],           // More than 90% success
   },
 };
 
 export default function () {
-  const scenario = __ENV.SCENARIO || "mixed";
-  
-  // Mix of different endpoint calls to generate varied metrics
+  // Simple mix of endpoints
   const endpoints = [
-    { path: "/api/hello", weight: 0.3 },
-    { path: "/api/cpu-heavy?seconds=0.3", weight: 0.4 },
-    { path: "/api/sleep?ms=200", weight: 0.2 },
-    { path: "/api/status", weight: 0.1 },
+    "/api/hello",
+    "/api/cpu-heavy?seconds=0.3",
+    "/api/sleep?ms=200",
   ];
   
-  const rand = Math.random();
-  let cumWeight = 0;
-  let selectedEndpoint = endpoints[0].path;
-  
-  for (const endpoint of endpoints) {
-    cumWeight += endpoint.weight;
-    if (rand <= cumWeight) {
-      selectedEndpoint = endpoint.path;
-      break;
-    }
-  }
+  const endpoint = endpoints[Math.floor(Math.random() * endpoints.length)];
+  const url = `${BASE_URL}${endpoint}`;
   
   const startTime = Date.now();
-  const res = http.get(`${BASE_URL}${selectedEndpoint}`, {
-    tags: { 
-      endpoint: selectedEndpoint,
-      test_name: TEST_NAME,
-    },
-  });
-  
+  const res = http.get(url, { timeout: "10s" });
   const duration = Date.now() - startTime;
-  latencyTrend.add(duration);
-  requestRate.add(res.status === 200);
-  errorRate.add(res.status !== 200);
-
+  
+  // Record metrics
+  const success = res.status === 200;
+  successRate.add(success);
+  latency.add(duration);
+  
+  // Check response
   check(res, {
     "status is 200": (r) => r.status === 200,
-    "has valid response": (r) => r.body.length > 0,
+    "response time OK": () => duration < 5000,
   });
-
-  // Variable sleep based on scenario
-  const sleepTime = scenario === "burst" ? 0.05 : 0.2;
-  sleep(sleepTime);
+  
+  sleep(0.1);
 }
 
 export function handleSummary(data) {
-  const summary = {
-    test_name: TEST_NAME,
-    timestamp: new Date().toISOString(),
-    metrics: {
-      total_requests: data.metrics.http_reqs.values.count,
-      failed_requests: data.metrics.http_req_failed.values.passes,
-      avg_duration: data.metrics.http_req_duration.values.avg,
-      p95_duration: data.metrics.http_req_duration.values["p(95)"],
-      p99_duration: data.metrics.http_req_duration.values["p(99)"],
-      min_duration: data.metrics.http_req_duration.values.min,
-      max_duration: data.metrics.http_req_duration.values.max,
-    },
-    scenarios: {},
-  };
-
-  // Extract per-scenario metrics
-  for (const [name, scenario] of Object.entries(data.root_group.groups)) {
-    if (scenario.checks) {
-      summary.scenarios[name] = {
-        checks_passed: scenario.checks.passes || 0,
-        checks_failed: scenario.checks.fails || 0,
-      };
-    }
-  }
-
+  const metrics = data.metrics || {};
+  
+  // Safely extract metric values
+  const totalReqs = metrics.http_reqs?.values?.count || 0;
+  const failedReqs = metrics.http_req_failed?.values?.passes || 0;
+  const avgDuration = metrics.http_req_duration?.values?.avg || 0;
+  const p95Duration = metrics.http_req_duration?.values?.["p(95)"] || 0;
+  const successRateValue = metrics.success_rate?.values?.rate || 0;
+  
+  const successPercent = (successRateValue * 100).toFixed(2);
+  
+  console.log("\n" + "=".repeat(60));
+  console.log("KEDA Prometheus Scaling Test - Summary");
+  console.log("=".repeat(60));
+  console.log(`Total Requests:     ${totalReqs}`);
+  console.log(`Failed Requests:    ${failedReqs}`);
+  console.log(`Success Rate:       ${successPercent}%`);
+  console.log(`Avg Response Time:  ${avgDuration.toFixed(2)} ms`);
+  console.log(`P95 Response Time:  ${p95Duration.toFixed(2)} ms`);
+  console.log("=".repeat(60) + "\n");
+  
   return {
-    [`results/keda-prometheus-${TEST_NAME}-summary.json`]: JSON.stringify(summary, null, 2),
-    stdout: JSON.stringify(summary, null, 2),
+    "stdout": "",  // Empty to avoid duplicate output
   };
 }

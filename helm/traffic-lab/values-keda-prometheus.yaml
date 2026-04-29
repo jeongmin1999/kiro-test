@@ -6,20 +6,20 @@ namespace:
   name: traffic-lab
 
 image:
-  repository: traffic-lab-api
-  tag: latest
+  repository: 047661884241.dkr.ecr.ap-northeast-2.amazonaws.com/traffic-lab-api
+  tag: v1
   pullPolicy: IfNotPresent
 
 replicaCount: 2
 
 service:
-  type: ClusterIP
+  type: LoadBalancer
   port: 80
   targetPort: 8080
 
 app:
   name: traffic-lab-api
-  version: v1-keda
+  version: v1
   startupDelaySeconds: 8
   shutdownDrainSeconds: 12
   defaultCpuSeconds: 0.35
@@ -106,8 +106,8 @@ keda:
       # Scale based on requests per second per pod
       query: >-
         sum(rate(traffic_lab_http_requests_total{namespace="traffic-lab",path=~"/api/.*"}[1m])) / 
-        count(kube_pod_info{namespace="traffic-lab",pod=~"traffic-lab-api.*"})
-      threshold: "15"  # Target 15 requests per second per pod
+        count(kube_pod_info{namespace="traffic-lab"}) or vector(0)
+      threshold: "10"  # Target 10 requests per second per pod (낮춤!)
       namespace: traffic-lab
     
     http:

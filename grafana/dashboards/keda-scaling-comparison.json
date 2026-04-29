@@ -53,18 +53,18 @@
       },
       "targets": [
         {
-          "expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=\"traffic-lab\",horizontalpodautoscaler=~\"traffic-lab-api.*\"}",
+          "expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=\"traffic-lab\",horizontalpodautoscaler=~\".*traffic-lab.*\"}",
           "legendFormat": "HPA Current - {{horizontalpodautoscaler}}",
           "refId": "A"
         },
         {
-          "expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=\"traffic-lab\",horizontalpodautoscaler=~\"traffic-lab-api.*\"}",
+          "expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=\"traffic-lab\",horizontalpodautoscaler=~\".*traffic-lab.*\"}",
           "legendFormat": "HPA Desired - {{horizontalpodautoscaler}}",
           "refId": "B"
         },
         {
-          "expr": "keda_scaledobject_paused{namespace=\"traffic-lab\",scaledobject=~\"traffic-lab-api.*\"} * 0 + on() group_left() count(kube_pod_info{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\"})",
-          "legendFormat": "KEDA Current Pods",
+          "expr": "count(kube_pod_info{namespace=\"traffic-lab\",pod=~\"traffic-lab.*\"})",
+          "legendFormat": "Current Pods",
           "refId": "C"
         }
       ],
@@ -92,7 +92,7 @@
       },
       "targets": [
         {
-          "expr": "count(kube_pod_info{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\"})",
+          "expr": "count(kube_pod_info{namespace=\"traffic-lab\",pod=~\"traffic-lab.*\"})",
           "refId": "A"
         }
       ],
@@ -120,7 +120,7 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\",container!=\"POD\"}[2m])) / sum(kube_pod_container_resource_requests{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\",resource=\"cpu\"}) * 100",
+          "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"traffic-lab\",pod=~\"traffic-lab.*\",container!=\"POD\"}[2m])) / sum(kube_pod_container_resource_requests{namespace=\"traffic-lab\",pod=~\"traffic-lab.*\",resource=\"cpu\"}) * 100",
           "refId": "A"
         }
       ],
@@ -144,12 +144,12 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\",container!=\"POD\"}[2m])) / sum(kube_pod_container_resource_requests{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\",resource=\"cpu\"})",
+          "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"traffic-lab\",pod=~\"traffic-lab.*\",container!=\"POD\"}[2m])) / sum(kube_pod_container_resource_requests{namespace=\"traffic-lab\",pod=~\"traffic-lab.*\",resource=\"cpu\"})",
           "legendFormat": "CPU Usage / Request",
           "refId": "A"
         },
         {
-          "expr": "sum(container_memory_working_set_bytes{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\",container!=\"POD\"}) / sum(kube_pod_container_resource_requests{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\",resource=\"memory\"})",
+          "expr": "sum(container_memory_working_set_bytes{namespace=\"traffic-lab\",pod=~\"traffic-lab.*\",container!=\"POD\"}) / sum(kube_pod_container_resource_requests{namespace=\"traffic-lab\",pod=~\"traffic-lab.*\",resource=\"memory\"})",
           "legendFormat": "Memory Usage / Request",
           "refId": "B"
         }
@@ -214,7 +214,7 @@
           "refId": "A"
         },
         {
-          "expr": "sum(rate(traffic_lab_http_requests_total{namespace=\"traffic-lab\",path=~\"/api/.*\"}[1m])) / count(kube_pod_info{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\"})",
+          "expr": "sum(rate(traffic_lab_http_requests_total{namespace=\"traffic-lab\",path=~\"/api/.*\"}[1m])) / count(kube_pod_info{namespace=\"traffic-lab\",pod=~\"traffic-lab.*\"})",
           "legendFormat": "RPS per Pod",
           "refId": "B"
         }
@@ -239,17 +239,17 @@
       },
       "targets": [
         {
-          "expr": "sum(kube_pod_status_ready{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\",condition=\"true\"})",
+          "expr": "sum(kube_pod_status_ready{namespace=\"traffic-lab\",pod=~\"traffic-lab.*\",condition=\"true\"})",
           "legendFormat": "Ready Pods",
           "refId": "A"
         },
         {
-          "expr": "count(kube_pod_info{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\"})",
+          "expr": "count(kube_pod_info{namespace=\"traffic-lab\",pod=~\"traffic-lab.*\"})",
           "legendFormat": "Total Pods",
           "refId": "B"
         },
         {
-          "expr": "sum(kube_pod_status_phase{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\",phase=\"Pending\"})",
+          "expr": "sum(kube_pod_status_phase{namespace=\"traffic-lab\",pod=~\"traffic-lab.*\",phase=\"Pending\"})",
           "legendFormat": "Pending Pods",
           "refId": "C"
         }
@@ -274,7 +274,7 @@
       },
       "targets": [
         {
-          "expr": "time() - kube_pod_created{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\"}",
+          "expr": "time() - kube_pod_created{namespace=\"traffic-lab\",pod=~\"traffic-lab.*\"}",
           "legendFormat": "{{pod}}",
           "refId": "A"
         }
@@ -334,12 +334,12 @@
       },
       "targets": [
         {
-          "expr": "keda_scaler_errors_total{namespace=\"traffic-lab\",scaledobject=~\"traffic-lab-api.*\"}",
+          "expr": "keda_scaler_errors_total{namespace=\"traffic-lab\",scaledobject=~\".*traffic-lab.*\"}",
           "legendFormat": "KEDA Scaler Errors - {{scaler}}",
           "refId": "A"
         },
         {
-          "expr": "keda_scaler_active{namespace=\"traffic-lab\",scaledobject=~\"traffic-lab-api.*\"}",
+          "expr": "keda_scaler_active{namespace=\"traffic-lab\",scaledobject=~\".*traffic-lab.*\"}",
           "legendFormat": "KEDA Scaler Active - {{scaler}}",
           "refId": "B"
         }
