@@ -1,0 +1,138 @@
+# KEDA Multi-trigger scaling configuration (CPU + Prometheus)
+# Usage: helm upgrade --install traffic-lab ./helm/traffic-lab -f helm/traffic-lab/values-keda-multi.yaml
+
+namespace:
+  create: true
+  name: traffic-lab
+
+image:
+  repository: traffic-lab-api
+  tag: latest
+  pullPolicy: IfNotPresent
+
+replicaCount: 2
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+app:
+  name: traffic-lab-api
+  version: v1-keda-multi
+  startupDelaySeconds: 8
+  shutdownDrainSeconds: 12
+  defaultCpuSeconds: 0.35
+  defaultSleepMs: 250
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+deployment:
+  terminationGracePeriodSeconds: 30
+  rollingUpdate:
+    maxUnavailable: 0
+    maxSurge: 1
+  readinessProbe:
+    initialDelaySeconds: 3
+    periodSeconds: 5
+    timeoutSeconds: 2
+    failureThreshold: 3
+  livenessProbe:
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 2
+    failureThreshold: 3
+  preStopSleepSeconds: 10
+
+ingress:
+  enabled: false
+
+hpa:
+  enabled: false
+
+# KEDA configuration - Multiple triggers (CPU + Prometheus)
+# When multiple triggers are defined, KEDA scales based on the trigger that requires the most replicas
+keda:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 15
+  pollingInterval: 10
+  cooldownPeriod: 120
+  
+  fallback:
+    enabled: true
+    failureThreshold: 3
+    replicas: 4
+  
+  advanced:
+    enabled: true
+    restoreToOriginalReplicaCount: false
+    scaleDown:
+      stabilizationWindowSeconds: 180
+      policies:
+      - type: Percent
+        value: 30
+        periodSeconds: 60
+      - type: Pods
+        value: 2
+        periodSeconds: 90
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+      - type: Percent
+        value: 100
+        periodSeconds: 15
+      - type: Pods
+        value: 6
+        periodSeconds: 15
+  
+  triggers:
+    # CPU trigger
+    cpu:
+      enabled: true
+      value: "75"
+    
+    # Memory trigger
+    memory:
+      enabled: true
+      value: "80"
+    
+    # Prometheus trigger - Request latency
+    prometheus:
+      enabled: true
+      serverAddress: http://prometheus-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+      metricName: http_request_latency_p95
+      # Scale when p95 latency exceeds threshold
+      query: |
+        histogram_quantile(0.95, 
+          sum(rate(traffic_lab_http_request_duration_seconds_bucket{namespace="traffic-lab",path=~"/api/.*"}[2m])) by (le)
+        )
+      threshold: "1.5"  # Scale when p95 latency > 1.5 seconds
+      namespace: traffic-lab
+    
+    http:
+      enabled: false
+
+serviceMonitor:
+  enabled: true
+  labels:
+    release: prometheus
+  interval: 15s
+  path: /metrics
+
+configMap:
+  enabled: true
+  data: {}
+
+secretExample:
+  enabled: false
+
+pdb:
+  enabled: true
+  minAvailable: 1

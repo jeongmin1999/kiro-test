@@ -1,0 +1,82 @@
+{{- if .Values.keda.enabled }}
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "traffic-lab.fullname" . }}
+  namespace: {{ include "traffic-lab.namespace" . }}
+  labels:
+    {{- include "traffic-lab.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "traffic-lab.fullname" . }}
+  minReplicaCount: {{ .Values.keda.minReplicas }}
+  maxReplicaCount: {{ .Values.keda.maxReplicas }}
+  pollingInterval: {{ .Values.keda.pollingInterval }}
+  cooldownPeriod: {{ .Values.keda.cooldownPeriod }}
+  {{- if .Values.keda.fallback.enabled }}
+  fallback:
+    failureThreshold: {{ .Values.keda.fallback.failureThreshold }}
+    replicas: {{ .Values.keda.fallback.replicas }}
+  {{- end }}
+  {{- if .Values.keda.advanced.enabled }}
+  advanced:
+    restoreToOriginalReplicaCount: {{ .Values.keda.advanced.restoreToOriginalReplicaCount }}
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: {{ .Values.keda.advanced.scaleDown.stabilizationWindowSeconds }}
+          policies:
+          {{- range .Values.keda.advanced.scaleDown.policies }}
+          - type: {{ .type }}
+            value: {{ .value }}
+            periodSeconds: {{ .periodSeconds }}
+          {{- end }}
+        scaleUp:
+          stabilizationWindowSeconds: {{ .Values.keda.advanced.scaleUp.stabilizationWindowSeconds }}
+          policies:
+          {{- range .Values.keda.advanced.scaleUp.policies }}
+          - type: {{ .type }}
+            value: {{ .value }}
+            periodSeconds: {{ .periodSeconds }}
+          {{- end }}
+  {{- end }}
+  triggers:
+  {{- if .Values.keda.triggers.cpu.enabled }}
+  - type: cpu
+    metricType: Utilization
+    metadata:
+      value: "{{ .Values.keda.triggers.cpu.value }}"
+  {{- end }}
+  {{- if .Values.keda.triggers.memory.enabled }}
+  - type: memory
+    metricType: Utilization
+    metadata:
+      value: "{{ .Values.keda.triggers.memory.value }}"
+  {{- end }}
+  {{- if .Values.keda.triggers.prometheus.enabled }}
+  - type: prometheus
+    metadata:
+      serverAddress: {{ .Values.keda.triggers.prometheus.serverAddress }}
+      metricName: {{ .Values.keda.triggers.prometheus.metricName }}
+      query: {{ .Values.keda.triggers.prometheus.query }}
+      threshold: "{{ .Values.keda.triggers.prometheus.threshold }}"
+      {{- if .Values.keda.triggers.prometheus.namespace }}
+      namespace: {{ .Values.keda.triggers.prometheus.namespace }}
+      {{- end }}
+  {{- end }}
+  {{- if .Values.keda.triggers.http.enabled }}
+  - type: metrics-api
+    metadata:
+      targetValue: "{{ .Values.keda.triggers.http.targetValue }}"
+      url: {{ .Values.keda.triggers.http.url }}
+      valueLocation: {{ .Values.keda.triggers.http.valueLocation }}
+      {{- if .Values.keda.triggers.http.method }}
+      method: {{ .Values.keda.triggers.http.method }}
+      {{- end }}
+  {{- end }}
+  {{- if .Values.keda.triggers.custom }}
+  {{- toYaml .Values.keda.triggers.custom | nindent 2 }}
+  {{- end }}
+{{- end }}

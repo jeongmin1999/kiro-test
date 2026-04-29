@@ -1,0 +1,404 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_PROMETHEUS",
+      "label": "Prometheus",
+      "type": "datasource",
+      "pluginId": "prometheus",
+      "pluginName": "Prometheus"
+    }
+  ],
+  "__requires": [
+    { "type": "grafana", "id": "grafana", "name": "Grafana", "version": "10.0.0" },
+    { "type": "panel", "id": "timeseries", "name": "Time series", "version": "" },
+    { "type": "panel", "id": "stat", "name": "Stat", "version": "" },
+    { "type": "datasource", "id": "prometheus", "name": "Prometheus", "version": "" }
+  ],
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": { "type": "grafana", "uid": "-- Grafana --" },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "axisLabel": "", "axisPlacement": "auto", "fillOpacity": 10, "lineWidth": 2 },
+          "unit": "short"
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "HPA Current" }, "properties": [{ "id": "color", "value": { "fixedColor": "blue", "mode": "fixed" } }] },
+          { "matcher": { "id": "byName", "options": "KEDA Current" }, "properties": [{ "id": "color", "value": { "fixedColor": "green", "mode": "fixed" } }] }
+        ]
+      },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 0 },
+      "id": 1,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
+      },
+      "targets": [
+        {
+          "expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=\"traffic-lab\",horizontalpodautoscaler=~\"traffic-lab-api.*\"}",
+          "legendFormat": "HPA Current - {{horizontalpodautoscaler}}",
+          "refId": "A"
+        },
+        {
+          "expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=\"traffic-lab\",horizontalpodautoscaler=~\"traffic-lab-api.*\"}",
+          "legendFormat": "HPA Desired - {{horizontalpodautoscaler}}",
+          "refId": "B"
+        },
+        {
+          "expr": "keda_scaledobject_paused{namespace=\"traffic-lab\",scaledobject=~\"traffic-lab-api.*\"} * 0 + on() group_left() count(kube_pod_info{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\"})",
+          "legendFormat": "KEDA Current Pods",
+          "refId": "C"
+        }
+      ],
+      "title": "HPA vs KEDA - Replica Count Comparison",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 5 }, { "color": "red", "value": 10 }] },
+          "unit": "short"
+        }
+      },
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "id": 2,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "expr": "count(kube_pod_info{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\"})",
+          "refId": "A"
+        }
+      ],
+      "title": "Current Pod Count",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "mappings": [],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 60 }, { "color": "red", "value": 80 }] },
+          "unit": "percent"
+        }
+      },
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\",container!=\"POD\"}[2m])) / sum(kube_pod_container_resource_requests{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\",resource=\"cpu\"}) * 100",
+          "refId": "A"
+        }
+      ],
+      "title": "CPU Utilization %",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "axisLabel": "", "axisPlacement": "auto", "fillOpacity": 10, "lineWidth": 2 },
+          "unit": "percentunit"
+        }
+      },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 4 },
+      "id": 4,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\",container!=\"POD\"}[2m])) / sum(kube_pod_container_resource_requests{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\",resource=\"cpu\"})",
+          "legendFormat": "CPU Usage / Request",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(container_memory_working_set_bytes{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\",container!=\"POD\"}) / sum(kube_pod_container_resource_requests{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\",resource=\"memory\"})",
+          "legendFormat": "Memory Usage / Request",
+          "refId": "B"
+        }
+      ],
+      "title": "Resource Utilization (CPU & Memory)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "axisLabel": "", "axisPlacement": "auto", "fillOpacity": 10, "lineWidth": 2 },
+          "unit": "s"
+        }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 9 },
+      "id": 5,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(traffic_lab_http_request_duration_seconds_bucket{namespace=\"traffic-lab\",path=~\"/api/.*\"}[2m])))",
+          "legendFormat": "p50 latency",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(traffic_lab_http_request_duration_seconds_bucket{namespace=\"traffic-lab\",path=~\"/api/.*\"}[2m])))",
+          "legendFormat": "p95 latency",
+          "refId": "B"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(traffic_lab_http_request_duration_seconds_bucket{namespace=\"traffic-lab\",path=~\"/api/.*\"}[2m])))",
+          "legendFormat": "p99 latency",
+          "refId": "C"
+        }
+      ],
+      "title": "Request Latency Percentiles",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "axisLabel": "", "axisPlacement": "auto", "fillOpacity": 10, "lineWidth": 2 },
+          "unit": "reqps"
+        }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 13 },
+      "id": 6,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(traffic_lab_http_requests_total{namespace=\"traffic-lab\",path=~\"/api/.*\"}[1m]))",
+          "legendFormat": "Total RPS",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(traffic_lab_http_requests_total{namespace=\"traffic-lab\",path=~\"/api/.*\"}[1m])) / count(kube_pod_info{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\"})",
+          "legendFormat": "RPS per Pod",
+          "refId": "B"
+        }
+      ],
+      "title": "Request Rate (Total & Per Pod)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "axisLabel": "", "axisPlacement": "auto", "fillOpacity": 10, "lineWidth": 2 },
+          "unit": "short"
+        }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 17 },
+      "id": 7,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
+      },
+      "targets": [
+        {
+          "expr": "sum(kube_pod_status_ready{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\",condition=\"true\"})",
+          "legendFormat": "Ready Pods",
+          "refId": "A"
+        },
+        {
+          "expr": "count(kube_pod_info{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\"})",
+          "legendFormat": "Total Pods",
+          "refId": "B"
+        },
+        {
+          "expr": "sum(kube_pod_status_phase{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\",phase=\"Pending\"})",
+          "legendFormat": "Pending Pods",
+          "refId": "C"
+        }
+      ],
+      "title": "Pod Status (Ready vs Total vs Pending)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "axisLabel": "", "axisPlacement": "auto", "fillOpacity": 10, "lineWidth": 2 },
+          "unit": "s"
+        }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 21 },
+      "id": 8,
+      "options": {
+        "legend": { "displayMode": "table", "placement": "right", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
+      },
+      "targets": [
+        {
+          "expr": "time() - kube_pod_created{namespace=\"traffic-lab\",pod=~\"traffic-lab-api.*\"}",
+          "legendFormat": "{{pod}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Pod Age (Scaling Timeline)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "axisLabel": "", "axisPlacement": "auto", "fillOpacity": 10, "lineWidth": 2 },
+          "unit": "short"
+        }
+      },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 25 },
+      "id": 9,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
+      },
+      "targets": [
+        {
+          "expr": "sum(increase(traffic_lab_http_requests_total{namespace=\"traffic-lab\",path=~\"/api/.*\",status=\"200\"}[1m]))",
+          "legendFormat": "Successful Requests (200)",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(increase(traffic_lab_http_requests_total{namespace=\"traffic-lab\",path=~\"/api/.*\",status=~\"5..\"}[1m]))",
+          "legendFormat": "Server Errors (5xx)",
+          "refId": "B"
+        },
+        {
+          "expr": "sum(increase(traffic_lab_http_requests_total{namespace=\"traffic-lab\",path=~\"/api/.*\",status=~\"4..\"}[1m]))",
+          "legendFormat": "Client Errors (4xx)",
+          "refId": "C"
+        }
+      ],
+      "title": "Request Success vs Error Rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "axisLabel": "", "axisPlacement": "auto", "fillOpacity": 10, "lineWidth": 2 },
+          "unit": "short"
+        }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 33 },
+      "id": 10,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
+      },
+      "targets": [
+        {
+          "expr": "keda_scaler_errors_total{namespace=\"traffic-lab\",scaledobject=~\"traffic-lab-api.*\"}",
+          "legendFormat": "KEDA Scaler Errors - {{scaler}}",
+          "refId": "A"
+        },
+        {
+          "expr": "keda_scaler_active{namespace=\"traffic-lab\",scaledobject=~\"traffic-lab-api.*\"}",
+          "legendFormat": "KEDA Scaler Active - {{scaler}}",
+          "refId": "B"
+        }
+      ],
+      "title": "KEDA Scaler Status & Errors",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "axisLabel": "", "axisPlacement": "auto", "fillOpacity": 10, "lineWidth": 2 },
+          "unit": "short"
+        }
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 33 },
+      "id": 11,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
+      },
+      "targets": [
+        {
+          "expr": "traffic_lab_in_progress_requests{namespace=\"traffic-lab\"}",
+          "legendFormat": "In-Progress Requests - {{method}} {{path}}",
+          "refId": "A"
+        }
+      ],
+      "title": "In-Progress Requests (Concurrency)",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 38,
+  "style": "dark",
+  "tags": ["keda", "hpa", "autoscaling", "comparison"],
+  "templating": {
+    "list": [
+      {
+        "current": { "selected": false, "text": "Prometheus", "value": "Prometheus" },
+        "hide": 0,
+        "includeAll": false,
+        "label": "Datasource",
+        "multi": false,
+        "name": "DS_PROMETHEUS",
+        "options": [],
+        "query": "prometheus",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "type": "datasource"
+      }
+    ]
+  },
+  "time": { "from": "now-30m", "to": "now" },
+  "timepicker": {},
+  "timezone": "",
+  "title": "KEDA vs HPA Scaling Comparison",
+  "uid": "keda-hpa-comparison",
+  "version": 1
+}
